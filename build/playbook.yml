@@ -1,0 +1,102 @@
+- name: Playbook 101
+  hosts: all
+
+  tasks:
+  - name: Check connectivity 
+    ping:
+
+  - name : Create code-server directory
+    file : 
+      path: /usr/local/share/code-server
+      state : directory
+      mode : '0755'
+
+  - name : Download code server
+    get_url:
+      url : "https://github.com/cdr/code-server/releases/download/v{{ code_server_version }}/code-server-{{ code_server_version }}-linux-amd64.tar.gz"
+      dest: "/usr/local/share/code-server/code-server-{{ code_server_version }}-linux-amd64.tar.gz"
+
+  - name: Extract code-server archive
+    unarchive:
+      src: "/usr/local/share/code-server/code-server-{{ code_server_version }}-linux-amd64.tar.gz"
+      dest: /usr/local/share/code-server
+      remote_src: yes
+
+  - name: Copy code-server to /usr/lib
+    copy:
+        src: "/usr/local/share/code-server/code-server-{{ code_server_version }}-linux-amd64/"
+        dest: /usr/lib/code-server
+        remote_src: yes
+
+  - name: Create symbolic link for code-server
+    file:
+        src: /usr/local/share/code-server/code-server-{{ code_server_version }}-linux-amd64/bin/code-server
+        dest: /usr/bin/code-server
+        state: link
+
+  - name: Create code-server data directory
+    file:
+        path: /var/lib/code-server
+        state: directory
+        mode: '0755'
+
+
+  - name: Copy code-server systemd service file
+    copy:
+        src: code-server.service
+        dest: /lib/systemd/system/code-server.service
+        mode: '0644'
+
+  - name: Create service file
+    copy:
+      src: code-server.service
+      dest: /lib/systemd/system/code-server.service
+
+  - name: Reload daemon and restart service
+    systemd_service:
+      name: code-server.service
+      daemon_reload: yes
+      enabled: yes
+      state: restarted
+
+  - name: Update apt cache
+    apt:
+      update_cache: yes
+      cache_valid_time: 3600
+
+  - name: Install Nginx
+    apt:
+      name: nginx
+      state: present
+
+  - name: Start and enable Nginx service
+    systemd:
+      name: nginx
+      state: started
+      enabled: yes
+
+  - name: Copy code-server conf file
+    copy:
+        src: code-server.conf
+        dest: /etc/nginx/sites-available/code-server.conf
+        mode: '0644'
+
+  - name: Create symbolic link for code-server conf
+    file:
+        src: /etc/nginx/sites-available/code-server.conf
+        dest: /etc/nginx/sites-enabled/code-server.conf
+        state: link
+
+  - name: Restart Nginx
+    systemd:
+        name: nginx
+        state: restarted
+
+  - name: Test Nginx configuration
+    command: nginx -t
+    register: nginx_test
+
+  - name: Display Nginx test results
+    debug:
+      var: nginx_test.stderr_lines
+

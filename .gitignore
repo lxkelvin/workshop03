@@ -14,6 +14,7 @@ override.tf.json
 # Packer
 packer_cache/
 *.box
+*.pkrvars.hcl
 
 # Ansible
 inventory.yaml
